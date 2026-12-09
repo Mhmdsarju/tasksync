@@ -1,14 +1,18 @@
 import { Router } from "express";
 
+import { authRouter } from "../modules/auth/auth.module.js";
+
 import { ResponseHandler } from "../shared/handlers/response.handler.js";
 import { HttpStatusCode } from "../shared/constants/http-status.js";
+import { ApiRoutes } from "../shared/constants/api-routes.js";
 
 import { isMongoDBConnected } from "../infrastructure/database/mongodb.js";
 import { isRedisConnected } from "../infrastructure/cache/redis.js";
 
 const router = Router();
 
-router.get("/health", (_req, res) => {
+// Health check
+router.get(ApiRoutes.HEALTH, (_req, res) => {
   const mongodb = isMongoDBConnected();
   const redis = isRedisConnected();
 
@@ -29,5 +33,8 @@ router.get("/health", (_req, res) => {
     isHealthy ? HttpStatusCode.OK : HttpStatusCode.SERVICE_UNAVAILABLE,
   );
 });
+
+// Module routes
+router.use(ApiRoutes.AUTH, authRouter);
 
 export default router;

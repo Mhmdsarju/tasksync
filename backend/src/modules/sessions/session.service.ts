@@ -43,6 +43,7 @@ export class SessionService implements ISessionService {
       sessionId,
       userId: data.userId,
       refreshToken: `${sessionId}.${refreshToken}`,
+      expiresAt:session.expiresAt,
     };
   }
 
@@ -83,6 +84,7 @@ export class SessionService implements ISessionService {
       sessionId: session.id,
       userId: session.userId,
       refreshToken: `${session.id}.${newRefreshToken}`,
+      expiresAt:session.expiresAt,
     };
   }
 

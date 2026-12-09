@@ -15,4 +15,5 @@ export interface ISessionResult {
   sessionId: string;
   userId: string;
   refreshToken: string;
+  expiresAt: string;
 }
