@@ -5,6 +5,7 @@ import { authRouter } from "../modules/auth/auth.module.js";
 import { ResponseHandler } from "../shared/handlers/response.handler.js";
 import { HttpStatusCode } from "../shared/constants/http-status.js";
 import { ApiRoutes } from "../shared/constants/api-routes.js";
+import { taskRouter } from "../modules/tasks/task.module.js";
 
 import { isMongoDBConnected } from "../infrastructure/database/mongodb.js";
 import { isRedisConnected } from "../infrastructure/cache/redis.js";
@@ -36,5 +37,6 @@ router.get(ApiRoutes.HEALTH, (_req, res) => {
 
 // Module routes
 router.use(ApiRoutes.AUTH, authRouter);
+router.use(ApiRoutes.TASKS, taskRouter);
 
 export default router;
