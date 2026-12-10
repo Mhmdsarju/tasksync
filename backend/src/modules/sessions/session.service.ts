@@ -47,46 +47,54 @@ export class SessionService implements ISessionService {
     };
   }
 
-  async refreshSession(refreshToken: string): Promise<ISessionResult> {
-    const { sessionId, token } = this.parseRefreshToken(refreshToken);
+ async refreshSession(refreshToken: string): Promise<ISessionResult> {
+  const { sessionId, token } = this.parseRefreshToken(refreshToken);
 
-    const session = await this.sessionRepository.findById(sessionId);
 
-    if (!session || this.isExpired(session)) {
-      throw new AppError(
-        ErrorMessages.SESSION_EXPIRED,
-        HttpStatusCode.UNAUTHORIZED,
-        ErrorCode.SESSION_EXPIRED,
-      );
-    }
+  const session = await this.sessionRepository.findById(sessionId);
 
-    const tokenHash = hashToken(token);
-
-    if (!compareTokenHash(tokenHash, session.refreshTokenHash)) {
-      throw this.invalidRefreshTokenError();
-    }
-
-    const newRefreshToken = generateRefreshToken();
-
-    const updatedSession: ISession = {
-      ...session,
-      refreshTokenHash: hashToken(newRefreshToken),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const rotated = await this.sessionRepository.rotate(updatedSession, session.refreshTokenHash);
-
-    if (!rotated) {
-      throw this.invalidRefreshTokenError();
-    }
-
-    return {
-      sessionId: session.id,
-      userId: session.userId,
-      refreshToken: `${session.id}.${newRefreshToken}`,
-      expiresAt:session.expiresAt,
-    };
+  if (!session || this.isExpired(session)) {
+    throw new AppError(
+      ErrorMessages.SESSION_EXPIRED,
+      HttpStatusCode.UNAUTHORIZED,
+      ErrorCode.SESSION_EXPIRED,
+    );
   }
+
+  const isTokenValid = compareTokenHash(
+    token,
+    session.refreshTokenHash,
+  );
+
+  if (!isTokenValid) {
+    throw this.invalidRefreshTokenError();
+  }
+
+  const newRefreshToken = generateRefreshToken();
+
+  const updatedSession: ISession = {
+    ...session,
+    refreshTokenHash: hashToken(newRefreshToken),
+    updatedAt: new Date().toISOString(),
+  };
+
+  const rotated = await this.sessionRepository.rotate(
+    updatedSession,
+    session.refreshTokenHash,
+  );
+
+
+  if (!rotated) {
+    throw this.invalidRefreshTokenError();
+  }
+
+  return {
+    sessionId: session.id,
+    userId: session.userId,
+    refreshToken: `${session.id}.${newRefreshToken}`,
+    expiresAt: session.expiresAt,
+  };
+}
 
   async validateSession(sessionId: string, userId: string): Promise<boolean> {
     const session = await this.sessionRepository.findById(sessionId);
