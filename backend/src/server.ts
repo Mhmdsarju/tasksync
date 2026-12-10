@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 
 import app from "./app.js";
 import { config } from "./config/env.js";
+import { socketService } from "./config/container.js";
 
 import { logger } from "./infrastructure/logger/logger.js";
 
@@ -9,11 +10,23 @@ import { connectMongoDB, disconnectMongoDB } from "./infrastructure/database/mon
 
 import { connectRedis, disconnectRedis } from "./infrastructure/cache/redis.js";
 
+import { createSocketServer, type SocketServer } from "./infrastructure/socket/socket.server.js";
+
+import { sessionService } from "./modules/sessions/session.module.js";
+
 const server = createServer(app);
 
 const SHUTDOWN_TIMEOUT = 10_000;
 
 let isShuttingDown = false;
+
+let io: SocketServer | null = null;
+
+const initializeSocket = (): void => {
+  io = createSocketServer(server, sessionService);
+
+  socketService.initialize(io);
+};
 
 const startServer = (): Promise<void> => {
   return new Promise((resolve, reject) => {
@@ -37,24 +50,33 @@ const startServer = (): Promise<void> => {
   });
 };
 
-const closeServer = (): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    if (!server.listening) {
-      resolve();
-      return;
-    }
+const closeServer = async (): Promise<void> => {
+  if (io) {
+    await io.close();
 
+    io = null;
+
+    logger.info("Socket.io and HTTP server closed");
+
+    return;
+  }
+
+  if (!server.listening) {
+    return;
+  }
+
+  await new Promise<void>((resolve, reject) => {
     server.close((error) => {
       if (error) {
         reject(error);
         return;
       }
 
-      logger.info("HTTP server closed");
-
       resolve();
     });
   });
+
+  logger.info("HTTP server closed");
 };
 
 const gracefulShutdown = async (signal: string, exitCode = 0): Promise<void> => {
@@ -71,6 +93,8 @@ const gracefulShutdown = async (signal: string, exitCode = 0): Promise<void> => 
   const forceShutdownTimer = setTimeout(() => {
     logger.error("Shutdown timeout exceeded. Forcing exit");
 
+    io?.disconnectSockets(true);
+
     server.closeAllConnections();
 
     process.exit(1);
@@ -79,14 +103,15 @@ const gracefulShutdown = async (signal: string, exitCode = 0): Promise<void> => 
   forceShutdownTimer.unref();
 
   try {
-    // Stop accepting requests and finish active requests
     await closeServer();
-  } catch {
-    logger.error("Failed to close HTTP server");
+  } catch (error: unknown) {
+    logger.error("Failed to close application server", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+
     exitCode = 1;
   }
 
-  // Close infrastructure connections
   const results = await Promise.allSettled([disconnectRedis(), disconnectMongoDB()]);
 
   results.forEach((result, index) => {
@@ -158,7 +183,11 @@ const bootstrap = async (): Promise<void> => {
 
     if (isShuttingDown) return;
 
+    initializeSocket();
+
     await startServer();
+
+    if (isShuttingDown) return;
 
     logger.info("Application initialized successfully");
   } catch (error: unknown) {

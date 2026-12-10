@@ -5,4 +5,5 @@ export interface AuthenticatedUser {
 
 export interface AccessTokenPayload extends AuthenticatedUser {
   type: "access";
+  exp: number;
 }

@@ -15,11 +15,13 @@ import { AppError } from "../../shared/errors/app-error.js";
 import { ErrorCode } from "../../shared/errors/error-codes.js";
 import { ErrorMessages } from "../../shared/constants/error-messages.js";
 import { HttpStatusCode } from "../../shared/constants/http-status.js";
+import type { ISocketService } from "../../infrastructure/socket/socket.interface.js";
 
 export class AuthService implements IAuthService {
   constructor(
     private readonly userService: IUserService,
     private readonly sessionService: ISessionService,
+    private readonly socketService: ISocketService,
   ) {}
 
   async register(data: IRegisterData): Promise<IAuthResult> {
@@ -76,6 +78,8 @@ export class AuthService implements IAuthService {
 
   async logout(sessionId: string): Promise<void> {
     await this.sessionService.revokeSession(sessionId);
+
+    this.socketService.disconnectSession(sessionId);
   }
 
   async getMe(userId: string): Promise<IUser> {

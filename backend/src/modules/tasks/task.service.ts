@@ -11,16 +11,24 @@ import { ErrorMessages } from "../../shared/constants/error-messages.js";
 import { HttpStatusCode } from "../../shared/constants/http-status.js";
 
 import { getPaginationParams, getPaginationMeta } from "../../shared/utils/pagination.js";
+import type { ISocketService } from "../../infrastructure/socket/socket.interface.js";
 
 export class TaskService implements ITaskService {
-  constructor(private readonly taskRepository: ITaskRepository) {}
+  constructor(
+    private readonly taskRepository: ITaskRepository,
+    private readonly socketService: ISocketService,
+  ) {}
 
   async createTask(userId: string, data: ICreateTask): Promise<ITask> {
     const taskData = TaskMapper.toDB(userId, data);
 
-    const task = await this.taskRepository.create(taskData);
+    const document = await this.taskRepository.create(taskData);
 
-    return TaskMapper.fromDB(task);
+    const task = TaskMapper.fromDB(document);
+
+    this.socketService.emitTaskCreated(userId, task);
+
+    return task;
   }
 
   async getTaskById(userId: string, taskId: string): Promise<ITask> {
@@ -57,19 +65,23 @@ export class TaskService implements ITaskService {
 
     if (Object.keys(updateData).length === 0) {
       throw new AppError(
-        "At least one field must be provided for update",
+        ErrorMessages.BAD_REQUEST,
         HttpStatusCode.BAD_REQUEST,
         ErrorCode.BAD_REQUEST,
       );
     }
 
-    const task = await this.taskRepository.updateByIdAndUserId(taskId, userId, updateData);
+    const document = await this.taskRepository.updateByIdAndUserId(taskId, userId, updateData);
 
-    if (!task) {
+    if (!document) {
       throw this.taskNotFoundError();
     }
 
-    return TaskMapper.fromDB(task);
+    const task = TaskMapper.fromDB(document);
+
+    this.socketService.emitTaskUpdated(userId, task);
+
+    return task;
   }
 
   async deleteTask(userId: string, taskId: string): Promise<void> {
@@ -80,6 +92,8 @@ export class TaskService implements ITaskService {
     if (!isDeleted) {
       throw this.taskNotFoundError();
     }
+
+    this.socketService.emitTaskDeleted(userId, taskId);
   }
 
   private validateTaskId(taskId: string): void {

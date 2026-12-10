@@ -7,11 +7,11 @@ import type { ITaskService } from "./task.service.interface.js";
 
 import { createTaskRoutes } from "./task.routes.js";
 
-import { authenticate } from "../../config/container.js";
+import { authenticate, socketService } from "../../config/container.js";
 
 const taskRepository: ITaskRepository = new TaskRepository();
 
-const taskService: ITaskService = new TaskService(taskRepository);
+const taskService: ITaskService = new TaskService(taskRepository, socketService);
 
 const taskController = new TaskController(taskService);
 
