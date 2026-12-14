@@ -7,7 +7,7 @@ export const redisClient = createClient({
   url: config.redisUrl,
 
   socket: {
-    connectTimeout: 5000,
+    connectTimeout: 10000,
 
     reconnectStrategy: (retries) => {
       if (retries >= 5) {
@@ -36,6 +36,7 @@ redisClient.on("reconnecting", () => {
 redisClient.on("error", (error: Error) => {
   logger.error("Redis connection error", {
     errorName: error.name,
+    errorMessage: error.message,
   });
 });
 
